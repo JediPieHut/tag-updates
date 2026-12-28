@@ -1,15 +1,19 @@
 name: Try Tag! on Windows
+# version.txt: the version to try, and the one before it, which gets updated
 on:
   push:
     branches: [windows-test]
 permissions:
   contents: read
+env:
+  APP: AppData\Local\Programs\djtagtool
 jobs:
   try:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-2022]
+        way: [new, update]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -17,32 +21,36 @@ jobs:
       - name: Download and install
         shell: pwsh
         run: |
-          $f = "$env:RUNNER_TEMP\tag.exe"
-          curl.exe -sSfL -o $f "https://github.com/JediPieHut/tag-updates/releases/download/desktop/Tag-$((Get-Content version.txt).Trim())-windows.exe"
-          Get-Item $f | Format-List Length
-          "Signature: " + (Get-AuthenticodeSignature $f).Status
-          Start-MpScan -ScanType CustomScan -ScanPath $f -ErrorAction Continue
+          $new, $old = (Get-Content version.txt).Trim() -split ' '
+          mkdir files | Out-Null
+          foreach ($v in @($new, $old)) { curl.exe -sSfL -o "files\Tag-$v-windows.exe" "https://github.com/JediPieHut/tag-updates/releases/download/desktop/Tag-$v-windows.exe"; if ($LASTEXITCODE) { exit 1 } }
+          $f = "files\Tag-$(if ('${{ matrix.way }}' -eq 'new') { $new } else { $old })-windows.exe"
+          Get-FileHash files\*.exe | Format-List Hash, Path
+          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path $f).Path -ErrorAction Continue
           Get-MpThreatDetection | Format-List
           $t = Get-Date
           Start-Process $f -ArgumentList '/S' -Wait
           "Installed in $([int]((Get-Date) - $t).TotalSeconds) s"
-          Get-ChildItem "$env:LOCALAPPDATA\Programs" | Format-Table
-          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USERPROFILE\Desktop" | Format-Table
+          [Environment]::SetEnvironmentVariable('TAG_PEOPLE_URL', 'http://127.0.0.1:9', 'User')
+          "NEW=$new" >> $env:GITHUB_ENV
       - run: npm i --no-audit --no-fund --silent playwright-core
-      - name: Try it
-        run: node try.mjs
+      - name: Go through it
+        run: node try.mjs new
+      - name: Update it
+        if: matrix.way == 'update'
+        run: node try.mjs update $env:NEW
       - name: Remove it
         if: always()
         shell: pwsh
         run: |
           Get-Process Tag -ErrorAction SilentlyContinue | Stop-Process -Force
-          Get-ChildItem "$env:LOCALAPPDATA\Programs\djtagtool" | Format-Table
-          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Format-List DisplayName, DisplayVersion, QuietUninstallString
-          Start-Process (Get-ChildItem "$env:LOCALAPPDATA\Programs\djtagtool\Uninstall*.exe").FullName -ArgumentList '/S' -Wait
+          Start-Sleep 2
+          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Format-List DisplayName
+          Start-Process (Get-ChildItem "$env:USERPROFILE\$env:APP\Uninstall*.exe").FullName -ArgumentList '/S' -Wait
           Start-Sleep 8
-          "Still there: " + (Test-Path "$env:LOCALAPPDATA\Programs\djtagtool\Tag.exe")
+          if (Test-Path "$env:USERPROFILE\$env:APP\Tag.exe") { "Still there"; exit 1 } else { "Gone" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.os }}
+          name: pictures-${{ matrix.os }}-${{ matrix.way }}
           path: shots

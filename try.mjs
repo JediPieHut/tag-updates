@@ -1,6 +1,9 @@
-// Starts the installed app and goes through it with made-up music.
+// node try.mjs new: goes through the installed app with made-up music.
+// node try.mjs update <version>: updates the installed app to files/, and looks whether the library and settings are still there.
 import { chromium } from 'playwright-core';
 import { spawn, execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,24 +23,72 @@ function wav(path, bpm, tone, seconds = 100) {
   writeFileSync(path, b);
 }
 const deep = join(process.env.USERPROFILE, 'Music', 'Große Kiste', ...Array(4).fill('a folder with quite a long name so that the path gets long'));
-execSync(`mkdir "\\\\?\\${deep}"`, { shell: 'cmd.exe' });
-const music = [['Närkä - Erste.wav', 126, 220], ['O\'Neil & Sons - 100% Sub.wav', 134, 110], ['日本 - 夜.wav', 140, 330], ['Gone - Soon.wav', 128, 262]].map(([name, bpm, tone]) => { const p = join(name.startsWith('日') ? deep : join(process.env.USERPROFILE, 'Music'), name); wav(p, bpm, tone); return p; });
+if (process.argv[2] !== 'update') execSync(`mkdir "\\\\?\\${deep}"`, { shell: 'cmd.exe' });
+const music = [['Närkä - Erste.wav', 126, 220], ['O\'Neil & Sons - 100% Sub.wav', 134, 110], ['日本 - 夜.wav', 140, 330], ['Gone - Soon.wav', 128, 262]].map(([name, bpm, tone]) => { const p = join(name.startsWith('日') ? deep : join(process.env.USERPROFILE, 'Music'), name); if (process.argv[2] !== 'update') wav(p, bpm, tone); return p; });
 say('music', music.map(p => p.length));
 
 const exe = join(process.env.LOCALAPPDATA, 'Programs', 'djtagtool', 'Tag.exe');
-const app = spawn(exe, ['--remote-debugging-port=9333'], { env: { ...process.env, TAG_PEOPLE_URL: 'http://127.0.0.1:9' } });
-for (const s of [app.stdout, app.stderr]) s.on('data', d => { d = String(d); if (!/DevTools|gpu|GLES|viz/i.test(d)) say('app:', d.slice(0, 400)); });
-let browser; for (let i = 0; i < 60 && !browser; i++) { await wait(1000); browser = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); }
-if (!browser) { say('FAIL no window'); process.exit(1); }
-let page; for (let i = 0; i < 40 && !page; i++) { page = browser.contexts()[0].pages()[0]; await wait(250); }
-page.setDefaultTimeout(15000);
-page.on('pageerror', e => { check('no errors on the page', false, e.message); });
+let page, app, port = 9333;
 const shot = async name => page.screenshot({ path: `shots/${name}.png` });
 const engine = args => page.evaluate(a => window.tag.capture(a), args);
+const info = () => page.evaluate(() => window.tag.info().then(i => [i.version, i.platform, i.updates, i.counted]));
+const list = async () => { const r = await engine(['tracks', 'list', '--json']); return JSON.parse(r.out).tracks; };
+
+async function start(name) {
+  app = spawn(exe, [`--remote-debugging-port=${++port}`], { env: { ...process.env, TAG_PEOPLE_URL: 'http://127.0.0.1:9' } });
+  for (const s of [app.stdout, app.stderr]) s.on('data', d => { d = String(d); if (d.trim() && !/DevTools|gpu|GLES|viz/i.test(d)) say('app:', d.slice(0, 400)); });
+  let browser; for (let i = 0; i < 60 && !browser; i++) { await wait(1000); browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null); }
+  if (!browser) { say('FAIL no window'); process.exit(1); }
+  for (let i = 0; i < 40; i++) { page = browser.contexts()[0].pages()[0]; if (page) break; await wait(250); }
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', e => { check('no errors on the page', false, e.message); });
+  await page.waitForSelector('.sidebar', { timeout: 40000 }); await wait(4000); await shot(`${name}-start`);
+  say('window', JSON.stringify(await info()));
+}
+/** Answers what is asked at the start, always with no. Two questions are never open at once. */
+async function questions(name) {
+  const seen = [];
+  for (let quiet = 0; quiet < 6;) {
+    const open = await page.evaluate(() => [...document.querySelectorAll('dialog[open]')].map(d => d.innerText));
+    if (open.length > 1) check('one question at a time', false, open.map(x => x.slice(0, 40)).join(' + '));
+    const no = page.locator('dialog[open]').getByRole('button', { name: /^(Skip|No, thanks|Close|Done|OK|Not now)$/ });
+    if (open.length && await no.count()) { quiet = 0; seen.push(open.at(-1).split('\n')[0]); await shot(`${name}-question-${seen.length}`); await no.first().click(); }
+    else { const skip = page.locator('.welcome-foot button').getByText(/later|skip|without|look around/i); if (!open.length && await skip.count()) { quiet = 0; seen.push('welcome'); await skip.first().click(); } else quiet++; }
+    await wait(700);
+  }
+  say('questions:', JSON.stringify(seen));
+  return seen;
+}
+const finish = () => { app.kill(); say(wrong.length ? `Wrong: ${wrong.join('; ')}` : 'All fine'); process.exit(wrong.length ? 1 : 0); };
+
+const [what, version] = process.argv.slice(2);
+if (what === 'update') {
+  // a feed of its own instead of the public one
+  const file = `Tag-${version}-windows.exe`, data = readFileSync(`files/${file}`), sha = createHash('sha512').update(data).digest('base64');
+  const feed = `version: ${version}\nfiles:\n  - url: ${file}\n    sha512: ${sha}\n    size: ${data.length}\npath: ${file}\nsha512: ${sha}\nreleaseDate: '2026-12-28T00:00:00.000Z'\n`;
+  createServer((q, r) => { const name = decodeURIComponent(q.url.split('?')[0].slice(1)); if (name === 'latest.yml') return r.end(feed); if (name !== file) { r.statusCode = 404; return r.end(); } r.setHeader('content-length', data.length); r.end(data); }).listen(8930, '127.0.0.1');
+  const where = join(process.env.LOCALAPPDATA, 'Programs', 'djtagtool', 'resources', 'app-update.yml');
+  writeFileSync(where, readFileSync(where, 'utf8').replace(/^url: .*$/m, 'url: http://127.0.0.1:8930/'));
+  await start('u1'); await questions('u1');
+  const before = await list(); check('a library before', before.length === 4);
+  await page.locator('.button', { hasText: 'Settings' }).first().click(); await wait(1000); await page.locator('dialog .button, dialog button', { hasText: /^Dark$/ }).first().click(); await wait(800);
+  await page.locator('.button', { hasText: 'Check now' }).click(); await wait(5000); await shot('u2-found');
+  await page.locator('dialog .button.main', { hasText: 'Update' }).first().click();
+  let gone = false; for (let i = 0; i < 180 && !gone; i++) { await wait(1000); gone = await page.evaluate(() => 1).then(() => false, () => true); }
+  check('closes for the update', gone);
+  for (let i = 0; i < 180; i++) { await wait(1000); try { if (!readFileSync(where, 'utf8').includes('127.0.0.1')) break; } catch { /* being replaced */ } }
+  await wait(25000); say('runs by itself afterwards:', execSync('tasklist /fi "imagename eq Tag.exe" /nh').toString().trim().split('\n').length);
+  try { execSync('taskkill /f /im Tag.exe', { stdio: 'ignore' }); } catch { /* it isn't open */ } await wait(3000);
+  try {
+    await start('u3'); check('the new version', (await info())[0] === version); await questions('u3'); await shot('u4-after');
+    const after = await list(); check('the library is still there', after.length === 4 && after.every((t, i) => t.sub === before[i].sub && t.state === before[i].state && t.TrackID === before[i].TrackID));
+    check('the settings are still there', await page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/\d+/g).slice(0, 3).every(x => x < 90)));
+  } catch (e) { check('all steps', false, e.message); await shot('failed').catch(() => {}); }
+  finish();
+}
+await start('1');
 try {
-  await page.waitForSelector('.sidebar', { timeout: 40000 }); await wait(5000); await shot('1-start');
-  say('window', await page.title(), JSON.stringify(await page.evaluate(() => window.tag.info().then(i => [i.version, i.platform, i.updates]))));
-  for (let i = 0; i < 4; i++) { const skip = page.getByRole('button', { name: /later|skip|without|look around/i }); if (!await skip.count()) break; say('press', await skip.first().innerText()); await skip.first().click(); await wait(1000); }
+  await questions('1');
   await page.evaluate(() => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.id = 'given'; document.body.append(i); });
   const cdp = await page.context().newCDPSession(page), { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#given' });
   await cdp.send('DOM.setFileInputFiles', { nodeId, files: music });
@@ -47,13 +98,21 @@ try {
   const go = page.getByRole('button', { name: /^Analyse/ }); if (await go.count()) await go.first().click();
   let ready = null; for (let i = 0; i < 400; i++) { await wait(1000); ready = await page.evaluate(() => document.body.innerText.match(/4 of 4 tracks analysed/)?.[0]); if (ready) break; }
   check('analysed', Boolean(ready)); await wait(2000); await shot('3-analysed');
-  const list = async () => JSON.parse((await engine(['tracks', 'list', '--json'])).out).tracks, all = await list();
+  const all = await list();
   for (const t of all) say(t.Title, '|', t.main, t.sub, t.stars, t.key, t.bpm, t.state);
   await page.locator('.row[role=row]').first().click(); await wait(800); await page.keyboard.press('Space'); await wait(3500); await shot('4-playing');
   const sound = await page.evaluate(() => [...document.querySelectorAll('audio')].map(a => [a.currentTime, a.paused, a.error?.message])); say('player', JSON.stringify(sound)); await page.keyboard.press('Space');
   const args = ['tracks', 'save', '--to', 'files', '--field', 'comment-subgenre', '--field', 'key', '--likely', '--guesses'];
   const saved = await engine([...args, '--json']); check('tags saved', saved.code === 0, (saved.out + saved.error).slice(-400));
   for (const p of ['File quality', 'Duplicates', 'Missing details', 'Export']) { await page.locator('.item', { hasText: p }).first().click(); await wait(2500); await shot(`5-${p.replace(' ', '-').toLowerCase()}`); }
+  if (await page.locator('.item', { hasText: 'Make a playlist' }).count()) {
+    await page.locator('.item', { hasText: 'All tracks' }).click(); await wait(500); await page.locator('.item', { hasText: 'Make a playlist' }).click(); await wait(800);
+    const guesses = page.getByText(/still to check/).last(); if (await guesses.count()) await guesses.click();
+    await page.locator('dialog input.field').first().fill('Närkä: Set?'); await wait(300); await page.getByRole('button', { name: 'Keep in Tag!' }).click(); await wait(1500);
+    check('a playlist stays in Tag!', await page.locator('.item', { hasText: 'Närkä: Set?' }).count() === 1); await shot('5-playlist');
+    const sharing = await engine(['sharing', 'state', '--json']); check('nothing is shared', !JSON.parse(sharing.out).on, sharing.out.slice(0, 200));
+    check('artwork can be read', (await page.evaluate(p => window.tag.cover(p).then(x => x === null ? 'none' : 'some', e => e.message), music[0])) === 'none');
+  }
   const gone = music[3], thrown = await page.evaluate(p => window.tag.throwAwayFile(p).then(r => ({ r }), e => ({ error: e.message })), gone);
   check('moved to the Recycle Bin', !existsSync(gone), JSON.stringify(thrown).slice(0, 300));
   const back = await page.evaluate(f => window.tag.bringBack([f]).then(r => ({ r }), e => ({ error: e.message })), { path: gone, trash: thrown.r ?? null });
@@ -62,6 +121,4 @@ try {
   await page.locator('.button', { hasText: 'Check now' }).click(); await wait(6000); await shot('7-updates'); say('update', JSON.stringify(await page.evaluate(() => window.tag.info().then(i => i.update))));
   execSync(`powershell -c "Add-Type -A System.Windows.Forms,System.Drawing; $b=New-Object Drawing.Bitmap([Windows.Forms.Screen]::PrimaryScreen.Bounds.Width,[Windows.Forms.Screen]::PrimaryScreen.Bounds.Height); [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('shots/8-screen.png')"`);
 } catch (e) { check('all steps', false, e.message); await shot('failed').catch(() => {}); }
-app.kill();
-say(wrong.length ? `Wrong: ${wrong.join('; ')}` : 'All fine');
-process.exit(wrong.length ? 1 : 0);
+finish();
