@@ -1,0 +1,46 @@
+name: Try Tag! on Windows
+on:
+  push:
+    branches: [windows-test]
+permissions:
+  contents: read
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and install
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\tag.exe"
+          curl.exe -sSfL -o $f "https://github.com/JediPieHut/tag-updates/releases/download/desktop/Tag-$((Get-Content version.txt).Trim())-windows.exe"
+          Get-Item $f | Format-List Length
+          "Signature: " + (Get-AuthenticodeSignature $f).Status
+          Start-MpScan -ScanType CustomScan -ScanPath $f -ErrorAction Continue
+          Get-MpThreatDetection | Format-List
+          $t = Get-Date
+          Start-Process $f -ArgumentList '/S' -Wait
+          "Installed in $([int]((Get-Date) - $t).TotalSeconds) s"
+          Get-ChildItem "$env:LOCALAPPDATA\Programs" | Format-Table
+          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USERPROFILE\Desktop" | Format-Table
+      - run: npm i --no-audit --no-fund --silent playwright-core
+      - name: Try it
+        run: node try.mjs
+      - name: Remove it
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Process Tag -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process "$env:LOCALAPPDATA\Programs\tag-desktop\Uninstall Tag!.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 8
+          "Still there: " + (Test-Path "$env:LOCALAPPDATA\Programs\tag-desktop\Tag.exe")
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.os }}
+          path: shots

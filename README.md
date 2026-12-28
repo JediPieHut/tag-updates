@@ -1,0 +1,1 @@
+Tries the finished Tag! installer on a Windows machine of GitHub's: installs it, starts it, analyses made-up music, saves tags, uses the Recycle Bin and removes it again. The downloads are on the [main page](https://github.com/JediPieHut/tag-updates).
