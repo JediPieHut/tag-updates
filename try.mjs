@@ -41,6 +41,7 @@ async function start(name) {
   if (!browser) { say('FAIL no window'); process.exit(1); }
   for (let i = 0; i < 40; i++) { page = browser.contexts()[0].pages()[0]; if (page) break; await wait(250); }
   page.setDefaultTimeout(15000);
+  await page.emulateMedia({ colorScheme: null }); // the driver would keep it light
   page.on('pageerror', e => { check('no errors on the page', false, e.message); });
   await page.waitForSelector('.sidebar', { timeout: 40000 }); await wait(4000); await shot(`${name}-start`);
   say('window', JSON.stringify(await info()));
