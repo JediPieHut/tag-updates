@@ -3,7 +3,7 @@ name: Try Tag! on Windows
 on:
   push:
     branches: [windows-test]
-    paths: [version.txt, try.mjs, .github/workflows/windows.yml]
+    paths: [version.txt, try.mjs, listen.mjs, .github/workflows/windows.yml]
 permissions:
   contents: write   # without it the draft can't be read; nothing is written
 env:
@@ -47,6 +47,7 @@ jobs:
         run: node try.mjs new
         env:
           ISSUES: ${{ matrix.way == 'new' && '1' || '' }}
+          FIREWALL: ${{ matrix.way == 'new' && (matrix.os == 'windows-2025' && '2025' || '2022') || '' }}
       - name: Update it
         if: matrix.way == 'update'
         run: node try.mjs update $env:NEW

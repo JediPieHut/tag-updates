@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { tryListening } from './listen.mjs';
 
 const wait = ms => new Promise(r => setTimeout(r, ms)), t0 = Date.now(), say = (...x) => console.log(`${Math.round((Date.now() - t0) / 1000)} s`, ...x);
 const wrong = [], check = (what, ok, more = '') => { say(ok ? 'OK  ' : 'FAIL', what, more); if (!ok) wrong.push(what); };
@@ -137,6 +138,7 @@ try {
   check('moved to the Recycle Bin', !existsSync(gone), JSON.stringify(thrown).slice(0, 300));
   const back = await page.evaluate(f => window.tag.bringBack([f]).then(r => ({ r }), e => ({ error: e.message })), { path: gone, trash: thrown.r ?? null });
   check('back from the Recycle Bin', existsSync(gone), JSON.stringify(back));
+  if (await page.getByRole('button', { name: 'Listen', exact: true }).count()) await tryListening({ page, check, say, wait, engine, list }); // since 1.5.0
   await page.locator('.button', { hasText: 'Settings' }).first().click(); await wait(1500); await shot('6-settings');
   await page.locator('.button', { hasText: 'Check now' }).click(); await wait(6000); await shot('7-updates'); say('update', JSON.stringify(await page.evaluate(() => window.tag.info().then(i => i.update))));
   execSync(`powershell -c "Add-Type -A System.Windows.Forms,System.Drawing; $b=New-Object Drawing.Bitmap([Windows.Forms.Screen]::PrimaryScreen.Bounds.Width,[Windows.Forms.Screen]::PrimaryScreen.Bounds.Height); [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('shots/8-screen.png')"`);
