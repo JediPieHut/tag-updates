@@ -57,5 +57,14 @@ tracks = json.load(open(sys.argv[1]))["tracks"]
 for t in tracks: print(t["Title"], t["state"], t["main"], t["sub"], t["stars"], t["key"], t["unfinished"], t["problem"])
 sys.exit(len(tracks) != 2 or any(t["state"] != "ready" or not t["stars"] or not t["key"] or t["unfinished"] for t in tracks))
 PY
+echo "--- learning from the user's tags"
+"$R/python/bin/python3.11" -I -B -X utf8 - <<'PY' || wrong "the library that learns doesn't run."
+import keysh, onnxruntime, pyrekordbox, rapidfuzz, requests, samplerate, sklearn, soundfile, yaml, numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import NearestNeighbors
+from sklearn.ensemble import HistGradientBoostingClassifier
+r = np.random.default_rng(0); X = np.r_[r.normal(0, 1, (300, 64)), r.normal(1, 1, (300, 64))]; y = np.repeat([0, 1], 300)
+print("scikit-learn", sklearn.__version__, LogisticRegression(max_iter=500).fit(X, y).score(X, y), HistGradientBoostingClassifier(max_iter=20).fit(X, y).score(X, y), NearestNeighbors().fit(X).kneighbors(X[:2])[1].shape)
+PY
 codesign --verify --deep --strict "$APP" && echo "signature ok" || wrong "the signature is broken after use."
 [[ "$WRONG" == 0 ]] && echo "All good" || { echo "$WRONG wrong"; exit 1; }
