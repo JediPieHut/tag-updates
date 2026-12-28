@@ -111,10 +111,23 @@ try {
   if (await page.locator('.item', { hasText: 'Make a playlist' }).count()) {
     await page.locator('.item', { hasText: 'All tracks' }).click(); await wait(500); await page.locator('.item', { hasText: 'Make a playlist' }).click(); await wait(800);
     const guesses = page.getByText(/still to check/).last(); if (await guesses.count()) await guesses.click();
-    await page.locator('dialog input.field').first().fill('Närkä: Set?'); await wait(300); await page.getByRole('button', { name: 'Keep in Tag!' }).click(); await wait(1500);
+    await page.locator('dialog input.field:not([type=search])').first().fill('Närkä: Set?'); await wait(300); await page.getByRole('button', { name: 'Keep in Tag!' }).click(); await wait(1500);
     check('a playlist stays in Tag!', await page.locator('.item', { hasText: 'Närkä: Set?' }).count() === 1); await shot('5-playlist');
     const sharing = await engine(['sharing', 'state', '--json']); check('nothing is shared', !JSON.parse(sharing.out).on, sharing.out.slice(0, 200));
     check('artwork can be read', (await page.evaluate(p => window.tag.cover(p).then(x => x === null ? 'none' : 'some', e => e.message), music[0])) === 'none');
+  }
+  if (await page.locator('.item', { hasText: 'Renamed files' }).count()) { // since 1.3.0
+    await page.locator('.item', { hasText: 'File quality' }).click(); await wait(1500); await page.locator('.row[role=row]').first().click();
+    let drawn = ''; for (let i = 0; i < 40 && !drawn; i++) { await wait(500); drawn = await page.evaluate(() => document.querySelector('.spectrum-view')?.getAttribute('aria-label') ?? ''); }
+    check('a spectrogram', drawn.startsWith('Spectrogram'), drawn); await wait(500); await shot('5-spectrogram');
+    // the DJ library knows this file under another name, and it is playing right now
+    const now = music[3], was = now.replace('Gone - Soon', 'Gone – Söön'), xml = join(process.env.USERPROFILE, 'lib.xml');
+    writeFileSync(xml, `<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="1"><TRACK TrackID="1" Name="Soon" Artist="Gone" TotalTime="100" Location="file://localhost/${encodeURI(was.replaceAll('\\', '/'))}"/></COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="0"/></PLAYLISTS></DJ_PLAYLISTS>`);
+    await page.locator('.item', { hasText: 'All tracks' }).click(); await wait(500); await page.locator('.row[role=row]', { hasText: 'Soon' }).click(); await wait(500); await page.keyboard.press('Space'); await wait(2500);
+    const found = await engine(['renamed', 'list', '--library', xml, '--json']), file = JSON.parse(found.out).files[0]; check('a renamed file is found', file?.found === now && file.sure, JSON.stringify(file));
+    const fixed = await engine(['renamed', 'fix', '--library', xml, '--json', '--', '1', now]); check('it gets its name back while it plays', existsSync(was) && !existsSync(now), fixed.out + fixed.error);
+    const undone = await engine(['renamed', 'undo', '--json']); check('and that can be undone', existsSync(now) && !existsSync(was), undone.out + undone.error);
+    await page.keyboard.press('Space');
   }
   const gone = music[3], thrown = await page.evaluate(p => window.tag.throwAwayFile(p).then(r => ({ r }), e => ({ error: e.message })), gone);
   check('moved to the Recycle Bin', !existsSync(gone), JSON.stringify(thrown).slice(0, 300));
