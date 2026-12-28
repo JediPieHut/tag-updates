@@ -98,5 +98,16 @@ for look in "4 Cosmos" "5 Ink" "6 Murmuration" "7 Ferrofluid" "8 Orbit" "0 Silk"
   pkill -x DJTagger; sleep 3
 done
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -iE 'djtagger|webkit' && wrong "something crashed."
+"$R/python/bin/python3.11" -I -B - "$HOME"/Library/Logs/DiagnosticReports/DJTagger*.ips <<'PY'
+import json, sys
+for path in [p for p in sys.argv[1:] if "*" not in p][:3]:
+    head, body = open(path).read().split("\n", 1); d = json.loads(body)
+    print("CRASH", path.split("/")[-1], d["procLaunch"], d["captureTime"], d["exception"], d.get("termination"), d.get("asi"), d.get("lastExceptionBacktrace") and "exception")
+    for name, frames in [("last exception", d.get("lastExceptionBacktrace") or [])] + [(f"thread {i} {t.get('queue')} {t.get('name')}", t["frames"]) for i, t in enumerate(d["threads"]) if t.get("triggered")]:
+        print(" ", name)
+        for f in frames[:32]:
+            lib = d["usedImages"][f["imageIndex"]]; print("   ", lib.get("name"), f.get("symbol"), "+", f.get("symbolLocation"), hex(f["imageOffset"]))
+PY
+cp ~/Library/Logs/DiagnosticReports/DJTagger*.ips "$OUT/" 2>/dev/null
 codesign --verify --deep --strict "$APP" && echo "signature ok" || wrong "the signature is broken after use."
 [[ "$WRONG" == 0 ]] && echo "All good" || { echo "$WRONG wrong"; exit 1; }
