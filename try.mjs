@@ -77,8 +77,10 @@ if (what === 'update') {
   await page.locator('dialog .button.main', { hasText: 'Update' }).first().click();
   let gone = false; for (let i = 0; i < 180 && !gone; i++) { await wait(1000); gone = await page.evaluate(() => 1).then(() => false, () => true); }
   check('closes for the update', gone);
-  for (let i = 0; i < 180; i++) { await wait(1000); try { if (!readFileSync(where, 'utf8').includes('127.0.0.1')) break; } catch { /* being replaced */ } }
-  await wait(25000); say('runs by itself afterwards:', execSync('tasklist /fi "imagename eq Tag.exe" /nh').toString().trim().split('\n').length);
+  // the installer opens it again when everything is in place
+  const running = () => execSync('tasklist /fi "imagename eq Tag.exe" /nh').toString().split('Tag.exe').length - 1;
+  await wait(5000); let again = 0; for (let i = 0; i < 300 && !again; i++) { await wait(1000); again = running(); }
+  check('opens again by itself', again > 0); await wait(15000);
   try { execSync('taskkill /f /im Tag.exe', { stdio: 'ignore' }); } catch { /* it isn't open */ } await wait(3000);
   try {
     await start('u3'); check('the new version', (await info())[0] === version); await questions('u3'); await shot('u4-after');
