@@ -1,30 +1,16 @@
 # Tag!
 
-Tag! listens to your DJ library, suggests a subgenre for each track, learns from your own playlists, and saves the result to tags or playlists for Rekordbox, Serato, Traktor and Engine DJ. Everything runs on your Mac.
+Tag! listens to your DJ library and suggests a subgenre, energy and key for every track. It learns from your own playlists and saves the result to tags or playlists for Rekordbox, Serato, Traktor and Engine DJ. It also fills in missing track details from MusicBrainz, the Cover Art Archive and Discogs.
 
-## [Download the newest version](https://github.com/JediPieHut/tag-updates/releases/latest)
+**[Download Tag! for Mac, Windows or Linux](https://djtagtool.com/download/)**. It's in beta.
 
-Take the file that ends in `.dmg`, about 220 MB.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="library-dark.webp">
+  <img alt="The library in Tag!: every track with its waveform, subgenre, energy, BPM and key" src="library-light.webp">
+</picture>
 
-**You need** a Mac with Apple silicon (M1 or later) and macOS 15.2 or later. Intel Macs won't work.
+Your music is analysed on your own computer and is not uploaded. Back up your DJ library before you save anything to it.
 
-## Install
+If Tag! helps you, a star at the top of this page helps other DJs find it. You can also [buy me a coffee](https://buymeacoffee.com/jedipiehut).
 
-1. Open the DMG and drag Tag! onto the Applications folder.
-2. Open Tag! from Applications and click **Open** when macOS asks.
-
-After that, Tag! tells you when a new version is out, and one click installs it.
-
-## This is a beta
-
-Back up your Rekordbox library first (in Rekordbox: File > Library > Backup Library). Tag! can change the tags in your music files and your Rekordbox library when you choose to save. Try it on two or three tracks first. There is no warranty.
-
-Your music is not uploaded. Tag! may look up artist and track names on Discogs.
-
-## Say thanks
-
-Tag! is free. If you like it, you can [buy me a coffee](https://buymeacoffee.com/jedipiehut).
-
-## Licence
-
-Tag! is free to use. The audio models inside (Discogs-EffNet by the Music Technology Group, UPF, and Keysh) are under CC BY-NC-SA 4.0, for non-commercial use only. Tag! is not connected with AlphaTheta, Serato, Native Instruments or Denon DJ.
+This page holds the finished versions, and installed copies find their updates here by themselves. Tag! is not connected with AlphaTheta, Serato, Native Instruments or Denon DJ.
