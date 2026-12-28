@@ -36,7 +36,9 @@ jobs:
         shell: pwsh
         run: |
           Get-Process Tag -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Process "$env:LOCALAPPDATA\Programs\djtagtool\Uninstall Tag!.exe" -ArgumentList '/S' -Wait
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\djtagtool" | Format-Table
+          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Format-List DisplayName, DisplayVersion, QuietUninstallString
+          Start-Process (Get-ChildItem "$env:LOCALAPPDATA\Programs\djtagtool\Uninstall*.exe").FullName -ArgumentList '/S' -Wait
           Start-Sleep 8
           "Still there: " + (Test-Path "$env:LOCALAPPDATA\Programs\djtagtool\Tag.exe")
       - uses: actions/upload-artifact@v4

@@ -56,7 +56,7 @@ try {
   for (const p of ['File quality', 'Duplicates', 'Missing details', 'Export']) { await page.locator('.item', { hasText: p }).first().click(); await wait(2500); await shot(`5-${p.replace(' ', '-').toLowerCase()}`); }
   const gone = music[3], thrown = await page.evaluate(p => window.tag.throwAwayFile(p).then(r => ({ r }), e => ({ error: e.message })), gone);
   check('moved to the Recycle Bin', !existsSync(gone), JSON.stringify(thrown).slice(0, 300));
-  const back = await page.evaluate(f => window.tag.bringBack([f]).then(r => ({ r }), e => ({ error: e.message })), thrown.r ?? null);
+  const back = await page.evaluate(f => window.tag.bringBack([f]).then(r => ({ r }), e => ({ error: e.message })), { path: gone, trash: thrown.r ?? null });
   check('back from the Recycle Bin', existsSync(gone), JSON.stringify(back));
   await page.locator('.button', { hasText: 'Settings' }).first().click(); await wait(1500); await shot('6-settings');
   await page.locator('.button', { hasText: 'Check now' }).click(); await wait(6000); await shot('7-updates'); say('update', JSON.stringify(await page.evaluate(() => window.tag.info().then(i => i.update))));
