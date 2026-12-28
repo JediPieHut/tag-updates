@@ -1,0 +1,39 @@
+name: Several tracks at once on Windows
+# build.txt: a published version, or "draft" for the installer in the draft release "test-build", which isn't public
+on:
+  push:
+    branches: [windows-test]
+    paths: [build.txt, several.py, .github/workflows/several.yml]
+permissions:
+  contents: write   # without it a draft can't be read; nothing is written
+jobs:
+  several:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Download and install
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $build = (Get-Content build.txt).Trim()
+          if ($build -eq 'draft') {
+            $url = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft and .name == "test-build") | .assets[] | select(.name | endswith(".exe")) | .url'
+            if (-not $url) { "No draft"; exit 1 }
+            curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o Tag.exe $url
+          } else { curl.exe -sSfL -o Tag.exe "https://github.com/$env:GITHUB_REPOSITORY/releases/download/desktop/Tag-$build-windows.exe" }
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash Tag.exe | Format-List Hash
+          Start-Process .\Tag.exe -ArgumentList '/S' -Wait
+      - name: Listen to several tracks at once
+        shell: pwsh
+        run: |
+          $r = "$env:LOCALAPPDATA\Programs\djtagtool\resources"
+          & "$r\python\python.exe" -B several.py $r
+          exit $LASTEXITCODE

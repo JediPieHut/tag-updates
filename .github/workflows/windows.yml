@@ -3,6 +3,7 @@ name: Try Tag! on Windows
 on:
   push:
     branches: [windows-test]
+    paths: [version.txt, try.mjs, .github/workflows/windows.yml]
 permissions:
   contents: read
 env:
