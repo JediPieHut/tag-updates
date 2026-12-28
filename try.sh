@@ -51,6 +51,7 @@ dj keys.txt keys listen
 dj energy.json energy list --json
 dj packs.json packs --json
 dj tracks.json tracks list --json
+dj issues.txt issues list; cat "$OUT/issues.txt"
 "$R/python/bin/python3.11" -I -B -X utf8 - "$OUT/tracks.json" <<'PY' || wrong "the analysis isn't complete."
 import json, sys
 tracks = json.load(open(sys.argv[1]))["tracks"]
