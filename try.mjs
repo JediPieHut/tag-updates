@@ -119,9 +119,11 @@ try {
     check('artwork can be read', (await page.evaluate(p => window.tag.cover(p).then(x => x === null ? 'none' : 'some', e => e.message), music[0])) === 'none');
   }
   if (await page.locator('.item', { hasText: /Renamed files|Missing files/ }).count()) { // since 1.3.0, renamed in 1.4.0
-    await page.locator('.item', { hasText: 'File quality' }).click(); await wait(1500); const every = page.getByRole('button', { name: /^All files/ }); if (await every.count()) await every.first().click(); await wait(800); await page.locator('.row[role=row]').first().click();
+    await page.locator('.item', { hasText: 'File quality' }).click(); await wait(1500); const every = page.getByRole('button', { name: /^All files/ }); if (await every.count()) await every.first().click(); await wait(800);
+    if (await page.locator('.box.list .row[role=row]').count()) { await page.locator('.row[role=row]').first().click();
     let drawn = ''; for (let i = 0; i < 40 && !drawn; i++) { await wait(500); drawn = await page.evaluate(() => document.querySelector('.spectrum-view')?.getAttribute('aria-label') ?? ''); }
-    check('a spectrogram', drawn.startsWith('Spectrogram'), drawn); await wait(500); await shot('5-spectrogram');
+    check('a spectrogram', drawn.startsWith('Spectrogram'), drawn); await wait(500); await shot('5-spectrogram'); }
+    else { const drawing = await engine(['quality', 'picture', (await list())[0].TrackID, '--json']); check('a spectrogram, without a file to show it for', drawing.code === 0 && drawing.out.length > 5000, `${drawing.out.length} ${drawing.error}`); } // since 1.4.0 the list only has files with a problem
     // the DJ library knows this file under another name, and it is playing right now
     const now = music[3], was = now.replace('Gone - Soon', 'Gone – Söön'), xml = join(process.env.USERPROFILE, 'lib.xml');
     writeFileSync(xml, `<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="1"><TRACK TrackID="1" Name="Soon" Artist="Gone" TotalTime="100" Location="file://localhost/${encodeURI(was.replaceAll('\\', '/'))}"/></COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="0"/></PLAYLISTS></DJ_PLAYLISTS>`);
