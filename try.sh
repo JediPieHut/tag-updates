@@ -67,5 +67,36 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 r = np.random.default_rng(0); X = np.r_[r.normal(0, 1, (300, 64)), r.normal(1, 1, (300, 64))]; y = np.repeat([0, 1], 300)
 print("scikit-learn", sklearn.__version__, LogisticRegression(max_iter=500).fit(X, y).score(X, y), HistGradientBoostingClassifier(max_iter=20).fit(X, y).score(X, y), NearestNeighbors().fit(X).kneighbors(X[:2])[1].shape)
 PY
+echo "--- Listen"
+system_profiler SPDisplaysDataType | grep -E 'Chipset|Metal|Vendor' || echo "no graphics card named"
+cat > "$OUT/../look.py" <<'PY'
+# the middle of two pictures taken one after the other: how bright, how many colours, how much moved
+import sys, numpy as np
+def read(path):
+    b = open(path, "rb").read(); at, w, h, bits = (int.from_bytes(b[i:i + n], "little", signed=True) for i, n in ((10, 4), (18, 4), (22, 4), (28, 2)))
+    row = (w * bits // 8 + 3) // 4 * 4
+    return np.frombuffer(b, np.uint8, row * abs(h), at).reshape(abs(h), row)[:, :w * bits // 8].reshape(abs(h), w, bits // 8)[..., :3].astype(int)
+one, two = map(read, sys.argv[1:]); h, w, _ = one.shape
+cut = np.s_[h // 4:3 * h // 4, w // 4:3 * w // 4]; one, two = one[cut], two[cut]
+moved = float((abs(one - two).max(2) > 12).mean()); colours = len(np.unique(two.reshape(-1, 3) // 16, axis=0))
+print(f"brightness {two.mean():.1f}, colours {colours}, moved {moved:.0%}")
+sys.exit(colours < 8 or moved < 0.005)
+PY
+D=local.djtagger.app
+for key in welcomed betaSeen emailAsked tipsClosed; do defaults write $D $key -bool true; done
+defaults write $D listenVolume -float 0; defaults write $D listenFull -bool false
+for look in "4 Cosmos" "5 Ink" "6 Murmuration" "7 Ferrofluid" "8 Orbit" "0 Silk" "3 Aurora"; do
+  name="${look#* }"; defaults write $D listenLook -int "${look%% *}"
+  open "$APP"; sleep 12
+  osascript -e 'tell application "Tag!" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "l" using {command down, shift down}' || wrong "the shortcut can't be pressed."
+  sleep 12
+  for n in 1 2; do screencapture -x "$OUT/$name-$n.png"; sips -s format bmp "$OUT/$name-$n.png" --out "/tmp/$n.bmp" > /dev/null; sleep 3; done
+  echo "$name: windows $(osascript -e 'tell application "System Events" to get name of windows of process "DJTagger"' 2>&1)"
+  "$R/python/bin/python3.11" -I -B "$OUT/../look.py" /tmp/1.bmp /tmp/2.bmp || wrong "$name isn't moving."
+  ps -Ao %cpu,comm | grep -E 'WebKit|DJTagger' | sort -rn | head -3
+  pgrep -x DJTagger > /dev/null || wrong "the app closed in $name."
+  pkill -x DJTagger; sleep 3
+done
+ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -iE 'djtagger|webkit' && wrong "something crashed."
 codesign --verify --deep --strict "$APP" && echo "signature ok" || wrong "the signature is broken after use."
 [[ "$WRONG" == 0 ]] && echo "All good" || { echo "$WRONG wrong"; exit 1; }
