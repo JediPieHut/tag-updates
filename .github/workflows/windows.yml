@@ -28,7 +28,7 @@ jobs:
           $new, $old = (Get-Content version.txt).Trim() -split ' '
           mkdir files | Out-Null
           if ((Get-Content build.txt).Trim() -eq 'draft') {
-            $url = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .name == \"test-build\") | .assets[] | select(.name == \"Tag-$new-windows.exe\") | .url"
+            $url = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft and .name == "test-build") | .assets[] | select(.name | endswith("windows.exe")) | .url'
             if (-not $url) { "No draft"; exit 1 }
             curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "files\Tag-$new-windows.exe" $url; if ($LASTEXITCODE) { exit 1 }
           }
