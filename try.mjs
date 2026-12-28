@@ -96,6 +96,7 @@ try {
   const cdp = await page.context().newCDPSession(page), { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#given' });
   await cdp.send('DOM.setFileInputFiles', { nodeId, files: music });
   await page.evaluate(() => { const i = document.querySelector('#given'), d = new DataTransfer(); for (const f of i.files) d.items.add(f); i.remove(); document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); });
+  const stay = page.locator('dialog[open]').getByText('Leave it where it is'); await stay.waitFor({ timeout: 6000 }).then(() => stay.click(), () => {}); // since 1.4.0
   await page.waitForSelector('.row[role=row]', { timeout: 60000 }); await wait(3000);
   check('four tracks in the list', await page.locator('.row[role=row]').count() === 4); await shot('2-added');
   const go = page.getByRole('button', { name: /^Analyse/ }); if (await go.count()) await go.first().click();
@@ -105,9 +106,10 @@ try {
   for (const t of all) say(t.Title, '|', t.main, t.sub, t.stars, t.key, t.bpm, t.state);
   await page.locator('.row[role=row]').first().click(); await wait(800); await page.keyboard.press('Space'); await wait(3500); await shot('4-playing');
   const sound = await page.evaluate(() => [...document.querySelectorAll('audio')].map(a => [a.currentTime, a.paused, a.error?.message])); say('player', JSON.stringify(sound)); await page.keyboard.press('Space');
+  if (await page.locator('.item', { hasText: 'To check' }).count()) { const issues = await engine(['issues', 'list', '--json']); say('issues', issues.code, (issues.out + issues.error).slice(0, 200)); if (what === 'new' && process.env.ISSUES) check('issues list', issues.code === 0 && JSON.parse(issues.out).missing === 0); }
   const args = ['tracks', 'save', '--to', 'files', '--field', 'comment-subgenre', '--field', 'key', '--likely', '--guesses'];
   const saved = await engine([...args, '--json']); check('tags saved', saved.code === 0, (saved.out + saved.error).slice(-400));
-  for (const p of ['File quality', 'Duplicates', 'Missing details', 'Export']) { await page.locator('.item', { hasText: p }).first().click(); await wait(2500); await shot(`5-${p.replace(' ', '-').toLowerCase()}`); }
+  for (const p of ['Playlist folders', 'File quality', 'Duplicates', 'Missing files', 'Clean up names', 'Missing details', 'Convert files', 'Export']) { if (!(await page.locator('.item', { hasText: p }).count())) continue; await page.locator('.item', { hasText: p }).first().click(); await wait(2500); await shot(`5-${p.replace(' ', '-').toLowerCase()}`); }
   if (await page.locator('.item', { hasText: 'Make a playlist' }).count()) {
     await page.locator('.item', { hasText: 'All tracks' }).click(); await wait(500); await page.locator('.item', { hasText: 'Make a playlist' }).click(); await wait(800);
     const guesses = page.getByText(/still to check/).last(); if (await guesses.count()) await guesses.click();
@@ -116,8 +118,8 @@ try {
     const sharing = await engine(['sharing', 'state', '--json']); check('nothing is shared', !JSON.parse(sharing.out).on, sharing.out.slice(0, 200));
     check('artwork can be read', (await page.evaluate(p => window.tag.cover(p).then(x => x === null ? 'none' : 'some', e => e.message), music[0])) === 'none');
   }
-  if (await page.locator('.item', { hasText: 'Renamed files' }).count()) { // since 1.3.0
-    await page.locator('.item', { hasText: 'File quality' }).click(); await wait(1500); await page.locator('.row[role=row]').first().click();
+  if (await page.locator('.item', { hasText: /Renamed files|Missing files/ }).count()) { // since 1.3.0, renamed in 1.4.0
+    await page.locator('.item', { hasText: 'File quality' }).click(); await wait(1500); const every = page.getByRole('button', { name: /^All files/ }); if (await every.count()) await every.first().click(); await wait(800); await page.locator('.row[role=row]').first().click();
     let drawn = ''; for (let i = 0; i < 40 && !drawn; i++) { await wait(500); drawn = await page.evaluate(() => document.querySelector('.spectrum-view')?.getAttribute('aria-label') ?? ''); }
     check('a spectrogram', drawn.startsWith('Spectrogram'), drawn); await wait(500); await shot('5-spectrogram');
     // the DJ library knows this file under another name, and it is playing right now

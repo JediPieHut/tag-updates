@@ -5,7 +5,7 @@ on:
     branches: [windows-test]
     paths: [version.txt, try.mjs, .github/workflows/windows.yml]
 permissions:
-  contents: read
+  contents: write   # without it the draft can't be read; nothing is written
 env:
   APP: AppData\Local\Programs\djtagtool
 jobs:
@@ -19,12 +19,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - name: Download and install
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $new, $old = (Get-Content version.txt).Trim() -split ' '
           mkdir files | Out-Null
-          foreach ($v in @($new, $old)) { curl.exe -sSfL -o "files\Tag-$v-windows.exe" "https://github.com/JediPieHut/tag-updates/releases/download/desktop/Tag-$v-windows.exe"; if ($LASTEXITCODE) { exit 1 } }
+          if ((Get-Content build.txt).Trim() -eq 'draft') {
+            $url = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .name == \"test-build\") | .assets[] | select(.name == \"Tag-$new-windows.exe\") | .url"
+            if (-not $url) { "No draft"; exit 1 }
+            curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "files\Tag-$new-windows.exe" $url; if ($LASTEXITCODE) { exit 1 }
+          }
+          foreach ($v in @($new, $old)) { if (Test-Path "files\Tag-$v-windows.exe") { continue }; curl.exe -sSfL -o "files\Tag-$v-windows.exe" "https://github.com/JediPieHut/tag-updates/releases/download/desktop/Tag-$v-windows.exe"; if ($LASTEXITCODE) { exit 1 } }
           $f = "files\Tag-$(if ('${{ matrix.way }}' -eq 'new') { $new } else { $old })-windows.exe"
           Get-FileHash files\*.exe | Format-List Hash, Path
           Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path $f).Path -ErrorAction Continue
@@ -37,6 +45,8 @@ jobs:
       - run: npm i --no-audit --no-fund --silent playwright-core
       - name: Go through it
         run: node try.mjs new
+        env:
+          ISSUES: ${{ matrix.way == 'new' && '1' || '' }}
       - name: Update it
         if: matrix.way == 'update'
         run: node try.mjs update $env:NEW
