@@ -36,9 +36,9 @@ jobs:
         shell: pwsh
         run: |
           Get-Process Tag -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Process "$env:LOCALAPPDATA\Programs\tag-desktop\Uninstall Tag!.exe" -ArgumentList '/S' -Wait
+          Start-Process "$env:LOCALAPPDATA\Programs\djtagtool\Uninstall Tag!.exe" -ArgumentList '/S' -Wait
           Start-Sleep 8
-          "Still there: " + (Test-Path "$env:LOCALAPPDATA\Programs\tag-desktop\Tag.exe")
+          "Still there: " + (Test-Path "$env:LOCALAPPDATA\Programs\djtagtool\Tag.exe")
       - uses: actions/upload-artifact@v4
         if: always()
         with:

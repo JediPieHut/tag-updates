@@ -24,7 +24,7 @@ execSync(`mkdir "\\\\?\\${deep}"`, { shell: 'cmd.exe' });
 const music = [['Närkä - Erste.wav', 126, 220], ['O\'Neil & Sons - 100% Sub.wav', 134, 110], ['日本 - 夜.wav', 140, 330], ['Gone - Soon.wav', 128, 262]].map(([name, bpm, tone]) => { const p = join(name.startsWith('日') ? deep : join(process.env.USERPROFILE, 'Music'), name); wav(p, bpm, tone); return p; });
 say('music', music.map(p => p.length));
 
-const exe = join(process.env.LOCALAPPDATA, 'Programs', 'tag-desktop', 'Tag.exe');
+const exe = join(process.env.LOCALAPPDATA, 'Programs', 'djtagtool', 'Tag.exe');
 const app = spawn(exe, ['--remote-debugging-port=9333'], { env: { ...process.env, TAG_PEOPLE_URL: 'http://127.0.0.1:9' } });
 for (const s of [app.stdout, app.stderr]) s.on('data', d => { d = String(d); if (!/DevTools|gpu|GLES|viz/i.test(d)) say('app:', d.slice(0, 400)); });
 let browser; for (let i = 0; i < 60 && !browser; i++) { await wait(1000); browser = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); }
