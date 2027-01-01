@@ -1,0 +1,38 @@
+name: Time a draft on Windows
+# Everything comes from the draft release "test-build" and goes back to it: the log here only says whether it passed. time.txt: change it to start.
+on:
+  push:
+    branches: [windows-test]
+    paths: [time.txt]
+permissions:
+  contents: write   # to read the draft and to put the results there
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [2022]
+        way: [time]
+    runs-on: windows-${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY; $name = 'result-${{ matrix.os }}-${{ matrix.way }}.zip'
+          $draft = gh api "repos/$repo/releases?per_page=100" --jq '[.[] | select(.draft and .name == "test-build")][0]' | ConvertFrom-Json
+          if (-not $draft) { "No draft"; exit 1 }
+          mkdir draft, work | Out-Null
+          foreach ($a in $draft.assets) { if ($a.name -like 'result-*') { continue }; curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "draft\$($a.name)" $a.url; if ($LASTEXITCODE) { exit 1 } }
+          Expand-Archive draft\test.zip work
+          $token = $env:GH_TOKEN; $env:GH_TOKEN = ''
+          Push-Location work
+          pwsh -NoProfile -File run.ps1 ${{ matrix.way }} ${{ matrix.os }} *> ..\log.txt; $bad = $LASTEXITCODE
+          Pop-Location
+          Compress-Archive -Path log.txt, work\shots -DestinationPath $name
+          curl.exe -sSf -o NUL -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/zip" --data-binary "@$name" "https://uploads.github.com/repos/$repo/releases/$($draft.id)/assets?name=$name"
+          if ($LASTEXITCODE) { "The result couldn't be stored" }
+          if ($bad) { "Failed"; exit 1 } else { "Passed" }
