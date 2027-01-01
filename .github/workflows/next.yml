@@ -22,7 +22,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $repo = $env:GITHUB_REPOSITORY; $name = 'result-${{ matrix.os }}-${{ matrix.way }}.zip'
+          $repo = $env:GITHUB_REPOSITORY; $name = 'result-${{ matrix.os }}-${{ matrix.way }}-${{ github.run_attempt }}.zip'
           $draft = gh api "repos/$repo/releases?per_page=100" --jq '[.[] | select(.draft and .name == "test-next")][0]' | ConvertFrom-Json
           if (-not $draft) { "No draft"; exit 1 }
           mkdir draft, work | Out-Null
@@ -34,5 +34,5 @@ jobs:
           Pop-Location
           Compress-Archive -Path log.txt, work\shots -DestinationPath $name
           curl.exe -sSf -o NUL -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/zip" --data-binary "@$name" "https://uploads.github.com/repos/$repo/releases/$($draft.id)/assets?name=$name"
-          if ($LASTEXITCODE) { "The result couldn't be stored" }
+          if ($LASTEXITCODE) { "The result couldn't be stored"; $bad = 1 }
           if ($bad) { "Failed"; exit 1 } else { "Passed" }
