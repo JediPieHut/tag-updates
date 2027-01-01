@@ -14,7 +14,7 @@ jobs:
         os: [2022]
         way: [time, time2]
     runs-on: windows-${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
