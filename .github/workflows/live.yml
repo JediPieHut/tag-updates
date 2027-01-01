@@ -20,7 +20,7 @@ jobs:
       - shell: pwsh
         run: |
           $new, $old = (Get-Content live.txt -Raw).Trim() -split ' '
-          curl.exe -sSfL -o Tag.exe "https://github.com/JediPieHut/tag-updates/releases/download/desktop/Tag-$old-windows.exe"; if ($LASTEXITCODE) { exit 1 }
+          curl.exe -sSfL -o Tag.exe "https://get.djtagtool.com/desktop/Tag-$old-windows.exe"; if ($LASTEXITCODE) { exit 1 }
           Start-Process .\Tag.exe -ArgumentList '/S' -Wait
           npm i --no-audit --no-fund --silent playwright-core
           node live.mjs $new; exit $LASTEXITCODE
