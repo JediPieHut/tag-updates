@@ -11,7 +11,7 @@ async function start() {
 }
 const info = page => page.evaluate(() => window.tag.info());
 let page = await start(); console.log('before', (await info(page)).version);
-for (let i = 0; i < 8; i++) { const no = page.locator('dialog[open], .welcome-foot').getByRole('button', { name: /^(Skip|No, thanks|Not now)$|later|without|look around/i }); if (await no.count() && await no.first().isVisible()) await no.first().click(); await wait(700); }
+for (let i = 0; i < 12; i++) { const open = await page.locator('dialog[open]').count(), no = open ? page.locator('dialog[open]').last().getByRole('button', { name: /^(Skip|No, thanks|Not now)$/ }) : page.locator('.welcome-foot button').getByText(/later|skip|without|look around/i); if (await no.count() && await no.first().isVisible()) await no.first().click(); await wait(700); }
 await page.locator('.button, .sk-cap, button', { hasText: 'Settings' }).or(page.getByRole('button', { name: 'Settings', exact: true })).first().click(); await wait(1000);
 await page.locator('.button', { hasText: 'Check now' }).click(); await wait(6000);
 const { update } = await info(page); console.log('offered', update.version, update.error); console.log(update.notes);
