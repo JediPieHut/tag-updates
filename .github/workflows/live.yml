@@ -1,0 +1,26 @@
+name: Update to the published version on Windows
+# live.txt: the published version, and the one before it, which gets updated
+on:
+  push:
+    branches: [windows-test]
+    paths: [live.txt, live.mjs, .github/workflows/live.yml]
+permissions:
+  contents: read
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - shell: pwsh
+        run: |
+          $new, $old = (Get-Content live.txt).Trim() -split ' '
+          curl.exe -sSfL -o Tag.exe "https://github.com/JediPieHut/tag-updates/releases/download/desktop/Tag-$old-windows.exe"; if ($LASTEXITCODE) { exit 1 }
+          Start-Process .\Tag.exe -ArgumentList '/S' -Wait
+          npm i --no-audit --no-fund --silent playwright-core
+          node live.mjs $new; exit $LASTEXITCODE
