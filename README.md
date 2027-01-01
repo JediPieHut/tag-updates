@@ -13,4 +13,4 @@ Your music is analysed on your own computer and is not uploaded. Back up your DJ
 
 If Tag! helps you, a star at the top of this page helps other DJs find it. You can also [buy me a coffee](https://buymeacoffee.com/jedipiehut).
 
-This page holds the finished versions, and installed copies find their updates here by themselves. Tag! is not connected with AlphaTheta, Serato, Native Instruments or Denon DJ.
+The download is only on [djtagtool.com](https://djtagtool.com/download/). The small lists under Releases are for copies that are already installed: they find their updates through them. Tag! is not connected with AlphaTheta, Serato, Native Instruments or Denon DJ.
